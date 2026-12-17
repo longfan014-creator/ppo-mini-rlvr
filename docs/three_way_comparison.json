@@ -1,0 +1,285 @@
+{
+  "training": {
+    "grpo": {
+      "optimizer_steps": 150,
+      "rollouts": 52,
+      "kl_stopped": false,
+      "elapsed_s": 1306.1038184000063,
+      "kl_stopped_rollouts": 0,
+      "skipped_zero_std_rollouts": 2,
+      "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "torch": "2.6.0+cu124",
+      "peak_allocated_mib": 1457.56640625,
+      "peak_reserved_mib": 1904.0,
+      "samples": 1664,
+      "means": {
+        "reward/mean": 0.3844350934601747,
+        "exact_acc": 0.11478365384615384,
+        "used_exact_numbers_rate": 0.859375,
+        "format_rate": 0.9777644230769231,
+        "zero_std_group_ratio": 0.34615384615384615,
+        "old_reward_zero_std_group_ratio": 0.5673076923076923,
+        "resp_len": 30.626802884615383
+      },
+      "mean_kl": 0.21037225677166135,
+      "dual_clip_steps": 0,
+      "mean_dual_clipfrac": 0.0
+    },
+    "ppo": {
+      "optimizer_steps": 150,
+      "rollouts": 50,
+      "kl_stopped": false,
+      "elapsed_s": 1287.9067541999975,
+      "kl_stopped_rollouts": 0,
+      "skipped_zero_std_rollouts": 0,
+      "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "torch": "2.6.0+cu124",
+      "peak_allocated_mib": 1457.6337890625,
+      "peak_reserved_mib": 1904.0,
+      "samples": 1600,
+      "means": {
+        "reward/mean": 0.3999374943971634,
+        "exact_acc": 0.13875,
+        "used_exact_numbers_rate": 0.82,
+        "format_rate": 0.971875,
+        "zero_std_group_ratio": 0.24,
+        "old_reward_zero_std_group_ratio": 0.49,
+        "resp_len": 29.0025
+      },
+      "mean_kl": 0.24193220127761986,
+      "dual_clip_steps": 0,
+      "mean_dual_clipfrac": 0.0,
+      "critic_only_clip_steps": 50
+    },
+    "dual_clip": {
+      "optimizer_steps": 150,
+      "rollouts": 50,
+      "kl_stopped": false,
+      "elapsed_s": 1137.950236499979,
+      "kl_stopped_rollouts": 0,
+      "skipped_zero_std_rollouts": 0,
+      "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "torch": "2.6.0+cu124",
+      "peak_allocated_mib": 1457.6337890625,
+      "peak_reserved_mib": 1904.0,
+      "samples": 1600,
+      "means": {
+        "reward/mean": 0.3999374943971634,
+        "exact_acc": 0.13875,
+        "used_exact_numbers_rate": 0.82,
+        "format_rate": 0.971875,
+        "zero_std_group_ratio": 0.24,
+        "old_reward_zero_std_group_ratio": 0.49,
+        "resp_len": 29.0025
+      },
+      "mean_kl": 0.24193220127761986,
+      "dual_clip_steps": 0,
+      "mean_dual_clipfrac": 0.0,
+      "critic_only_clip_steps": 50
+    }
+  },
+  "test": {
+    "base": {
+      "numbers_3": {
+        "correct": 1,
+        "total": 64,
+        "accuracy": 0.015625
+      },
+      "numbers_4": {
+        "correct": 1,
+        "total": 64,
+        "accuracy": 0.015625
+      },
+      "all": {
+        "correct": 2,
+        "total": 128,
+        "accuracy": 0.015625
+      },
+      "invalid_format": 6,
+      "wrong_numbers": 96,
+      "wrong_result": 24,
+      "matched": 26
+    },
+    "grpo": {
+      "numbers_3": {
+        "correct": 6,
+        "total": 64,
+        "accuracy": 0.09375
+      },
+      "numbers_4": {
+        "correct": 2,
+        "total": 64,
+        "accuracy": 0.03125
+      },
+      "all": {
+        "correct": 8,
+        "total": 128,
+        "accuracy": 0.0625
+      },
+      "invalid_format": 0,
+      "wrong_numbers": 42,
+      "wrong_result": 78,
+      "matched": 86,
+      "gained": 8,
+      "lost": 2,
+      "eval_seconds": 17.854045999993104
+    },
+    "ppo": {
+      "numbers_3": {
+        "correct": 8,
+        "total": 64,
+        "accuracy": 0.125
+      },
+      "numbers_4": {
+        "correct": 1,
+        "total": 64,
+        "accuracy": 0.015625
+      },
+      "all": {
+        "correct": 9,
+        "total": 128,
+        "accuracy": 0.0703125
+      },
+      "invalid_format": 0,
+      "wrong_numbers": 26,
+      "wrong_result": 93,
+      "matched": 102,
+      "gained": 9,
+      "lost": 2,
+      "eval_seconds": 16.50963960000081
+    },
+    "dual_clip": {
+      "numbers_3": {
+        "correct": 8,
+        "total": 64,
+        "accuracy": 0.125
+      },
+      "numbers_4": {
+        "correct": 1,
+        "total": 64,
+        "accuracy": 0.015625
+      },
+      "all": {
+        "correct": 9,
+        "total": 128,
+        "accuracy": 0.0703125
+      },
+      "invalid_format": 0,
+      "wrong_numbers": 26,
+      "wrong_result": 93,
+      "matched": 102,
+      "gained": 9,
+      "lost": 2,
+      "eval_seconds": 15.46236519998638
+    }
+  },
+  "config": {
+    "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+    "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "steps": 150,
+    "epochs_per_rollout": 3,
+    "prompts_per_rollout": 4,
+    "group_size": 8,
+    "micro_batch_size": 2,
+    "max_new_tokens": 96,
+    "learning_rate": 2e-05,
+    "kl_beta": 0.01,
+    "target_kl": 0.03,
+    "seed": 4060,
+    "rollout_batch_size": 32,
+    "detach_critic_backbone": true,
+    "lora_r": 16,
+    "lora_target_modules": "all-linear",
+    "number_count": 3
+  },
+  "eval_batch_size": 32,
+  "test_sha256": "a68441e3f41ccd38e5e8313c8152ff2c5bbeacff44e57b53c77c04660182f47d",
+  "ppo_identical_responses": 128,
+  "ppo_identical_rollouts": true,
+  "test_batch_size_16": {
+    "base": {
+      "numbers_3": {
+        "correct": 3,
+        "total": 64,
+        "accuracy": 0.046875
+      },
+      "numbers_4": {
+        "correct": 1,
+        "total": 64,
+        "accuracy": 0.015625
+      },
+      "all": {
+        "correct": 4,
+        "total": 128,
+        "accuracy": 0.03125
+      },
+      "invalid_format": 4,
+      "wrong_numbers": 93,
+      "wrong_result": 27,
+      "matched": 31
+    },
+    "grpo": {
+      "numbers_3": {
+        "correct": 7,
+        "total": 64,
+        "accuracy": 0.109375
+      },
+      "numbers_4": {
+        "correct": 2,
+        "total": 64,
+        "accuracy": 0.03125
+      },
+      "all": {
+        "correct": 9,
+        "total": 128,
+        "accuracy": 0.0703125
+      },
+      "invalid_format": 1,
+      "wrong_numbers": 45,
+      "wrong_result": 73,
+      "matched": 82
+    },
+    "ppo": {
+      "numbers_3": {
+        "correct": 7,
+        "total": 64,
+        "accuracy": 0.109375
+      },
+      "numbers_4": {
+        "correct": 1,
+        "total": 64,
+        "accuracy": 0.015625
+      },
+      "all": {
+        "correct": 8,
+        "total": 128,
+        "accuracy": 0.0625
+      },
+      "invalid_format": 0,
+      "wrong_numbers": 25,
+      "wrong_result": 95,
+      "matched": 103
+    },
+    "dual_clip": {
+      "numbers_3": {
+        "correct": 7,
+        "total": 64,
+        "accuracy": 0.109375
+      },
+      "numbers_4": {
+        "correct": 1,
+        "total": 64,
+        "accuracy": 0.015625
+      },
+      "all": {
+        "correct": 8,
+        "total": 128,
+        "accuracy": 0.0625
+      },
+      "invalid_format": 0,
+      "wrong_numbers": 25,
+      "wrong_result": 95,
+      "matched": 103
+    }
+  }
+}

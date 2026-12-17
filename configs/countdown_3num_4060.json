@@ -1,0 +1,20 @@
+{
+  "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+  "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "method": "grpo",
+  "number_count": 3,
+  "steps": 150,
+  "epochs_per_rollout": 3,
+  "prompts_per_rollout": 4,
+  "group_size": 8,
+  "rollout_batch_size": 32,
+  "micro_batch_size": 2,
+  "max_new_tokens": 96,
+  "lora_r": 16,
+  "lora_target_modules": "all-linear",
+  "learning_rate": 0.00002,
+  "kl_beta": 0.01,
+  "target_kl": 0.03,
+  "detach_critic_backbone": true,
+  "seed": 4060
+}

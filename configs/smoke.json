@@ -1,0 +1,15 @@
+{
+  "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+  "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "method": "grpo",
+  "steps": 10,
+  "epochs_per_rollout": 2,
+  "prompts_per_rollout": 2,
+  "group_size": 4,
+  "micro_batch_size": 2,
+  "max_new_tokens": 40,
+  "learning_rate": 0.0001,
+  "kl_beta": 0.02,
+  "target_kl": 0.1,
+  "seed": 4060
+}
