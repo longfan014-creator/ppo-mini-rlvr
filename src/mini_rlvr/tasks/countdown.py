@@ -2,6 +2,7 @@ import ast
 from collections import Counter
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import product
 import operator
 import random
 import re
@@ -11,6 +12,12 @@ import re
 class Problem:
     numbers: tuple[int, ...]
     target: int
+
+    def messages(self):
+        return messages(self)
+
+    def verify(self, text):
+        return verify(self, text)
 
     @property
     def key(self):
@@ -101,3 +108,13 @@ def messages(problem: Problem):
         {"role": "assistant", "content": "<think>4+5=9, 2*9=18</think><answer>2*(4+5)</answer>"},
         {"role": "user", "content": f"Numbers: {nums}. Target: {problem.target}."},
     ]
+
+def difficulty(problem):
+    """All expressions built only from +/- reduce to a signed sum."""
+    nums = problem.numbers
+    if sum(nums) == problem.target:
+        return "sum"
+    if any(sum(x * sign for x, sign in zip(nums, signs)) == problem.target
+           for signs in product((1, -1), repeat=len(nums))):
+        return "add_sub"
+    return "needs_mul_div"

@@ -104,3 +104,23 @@ def test_critic_uses_only_last_state_and_optional_gradient_path(detach):
     values.sum().backward()
     assert critic.weight.grad is not None
     assert any(p.grad is not None for p in model.parameters()) == (not detach)
+
+
+def test_full_forward_fallback_and_ratio_diagnostics():
+    model, rollout = tiny_policy(), batch()
+    critic = build_critic(16, "cpu", 8)
+    fast, expected = action_stats(model, rollout, slice(None), critic)
+    model.config.model_type = "custom"
+    lp, values = action_stats(model, rollout, slice(None), critic)
+    torch.testing.assert_close(lp, fast)
+    torch.testing.assert_close(values, expected)
+    cfg = Config("tiny", "", "dual_clip", 2, 2, 1, 3, 2, 4, .01, .01, 10., 11, dual_clip_c=1.3)
+    old = lp.detach() - torch.tensor([[2., 1.], [1., 0.], [1., 1.]])
+    adv = -torch.ones_like(lp)
+    adv[0, 0] = 1.
+    opt = torch.optim.SGD(model.parameters(), lr=.001)
+    stats, stopped = update(cfg, model, None, opt, rollout, [slice(None)], old, lp.detach(), adv, None)
+    assert not stopped
+    assert stats["max_ratio"] == pytest.approx(torch.exp(torch.tensor(2.)).item())
+    assert stats["max_negative_adv_ratio"] == pytest.approx(torch.exp(torch.tensor(1.)).item())
+    assert stats["dual_clipfrac"] == pytest.approx(.8)

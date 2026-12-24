@@ -58,6 +58,8 @@ def collect(root):
         updates = read_log(path / "metrics.jsonl")
         samples = read_log(path / "rollouts.jsonl")
         evaluation = read_json(path / "eval_compare.json")
+        if cfg.get("task", "countdown") != "countdown" or evaluation.get("split", "dev") != "dev":
+            raise ValueError("Use Countdown development evaluations for these plots")
         if cfg.pop("method") != method or report.setdefault("config", cfg) != cfg:
             raise ValueError(f"Different training settings in {path}")
         batch_size = evaluation.get("batch_size", cfg["rollout_batch_size"])
@@ -82,7 +84,7 @@ def collect(root):
             batch = row["problems"]
             if questions.setdefault(row["rollout"], batch) != batch:
                 raise ValueError("Different questions for the same rollout index")
-            if any(key(p) in held_out or len(p["numbers"]) != cfg["number_count"] for p in batch):
+            if any(key(p) in held_out or (cfg["number_count"] and len(p["numbers"]) != cfg["number_count"]) for p in batch):
                 raise ValueError("Training split or course mismatch")
         base = test_stats(cases, "base")
         if report["test"].setdefault("base", base) != base:
@@ -94,6 +96,8 @@ def collect(root):
         report["test"][method] = test
         fields = ("reward/mean", "exact_acc", "used_exact_numbers_rate", "format_rate",
                   "zero_std_group_ratio", "old_reward_zero_std_group_ratio", "resp_len")
+        if "ties/shaped" in samples[0]:
+            fields += ("ties/shaped", "ties/format")
         curves[method] = samples
         report["training"][method] = {
             **summary, "samples": len(samples) * cfg["prompts_per_rollout"] * cfg["group_size"],
@@ -155,7 +159,7 @@ def plot(curves, report, destination):
     for i, method in enumerate(METHODS):
         stats = report["training"][method]["means"]
         before = stats["old_reward_zero_std_group_ratio"]
-        after = stats["zero_std_group_ratio"]
+        after = stats.get("ties/shaped", stats["zero_std_group_ratio"])
         ax.plot([i, i], [after, before], color=COLORS[method], linewidth=3, alpha=.55)
         for rate, filled, offset in [(before, False, 13), (after, True, -16)]:
             ax.scatter(i, rate, s=80, color=COLORS[method] if filled else "white",
@@ -165,9 +169,9 @@ def plot(curves, report, destination):
     ax.set_xticks(range(len(METHODS)), METHODS.values())
     ax.set_ylim(-.08, 1.1)
     ax.set_xlim(-.55, 2.55)
-    ax.set_xlabel("同分组占比    ○ 旧奖励    ● 新奖励", color=MUTED, labelpad=7)
+    ax.set_xlabel("同分组占比    ○ 格式与正确性    ● 加数字奖励", color=MUTED, labelpad=7)
     ax = axes[1, 2]
-    style(ax, f"固定测试集  ·  贪心解码（批大小 {report['eval_batch_size']}）")
+    style(ax, f"开发集  ·  贪心解码（批大小 {report['eval_batch_size']}）")
     groups = ["numbers_3", "numbers_4", "all"]
     x = np.arange(3)
     for idx, (method, scores) in enumerate(report["test"].items()):

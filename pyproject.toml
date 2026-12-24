@@ -6,10 +6,11 @@ build-backend = "setuptools.build_meta"
 name = "mini-rlvr"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["torch", "transformers", "peft", "tensorboard"]
+dependencies = ["torch==2.6.0", "transformers==5.27.0", "peft==0.22.0", "tensorboard==2.22.0"]
 
 [project.optional-dependencies]
-plot = ["matplotlib", "numpy"]
+plot = ["matplotlib==3.11.2", "numpy==2.5.5; python_version >= '3.12'", "numpy>=2,<2.5; python_version < '3.12'"]
+test = ["pytest==9.2.0"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

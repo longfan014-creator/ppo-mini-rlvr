@@ -5,7 +5,6 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, GenerationConfig
 
 from .tokens import response_mask, token_logprobs
-from ..tasks.countdown import messages
 
 
 def load_policy(cfg, adapter=None):
@@ -43,7 +42,7 @@ def generate(model, tokenizer, problems, max_tokens, sample, rollout_batch_size=
     model.eval()
     model.activation_checkpointing_disable()
     model.config.use_cache = True
-    prompts = [tokenizer.apply_chat_template(messages(p), tokenize=False,
+    prompts = [tokenizer.apply_chat_template(p.messages(), tokenize=False,
                add_generation_prompt=True) for p in problems]
     batch = tokenizer(prompts, padding=True, add_special_tokens=False, return_tensors="pt").to(model.device)
     eos = model.generation_config.eos_token_id
@@ -83,12 +82,22 @@ def action_stats(model, rollout, rows, critic=None, detach_critic_backbone=True)
     attention = rollout.attention[rows, :-1]
     width = rollout.mask.size(1)
     positions = (attention.long().cumsum(-1) - 1).clamp_min(0)
-    # The PEFT-injected projections live in the decoder. Keep only its final states.
+    # Restrict the decoder shortcut to architectures with a plain LM head.
     base = model.get_base_model()
-    out = base.model(input_ids=inputs, attention_mask=attention, position_ids=positions,
-                     use_cache=False, output_hidden_states=False)
-    hidden = out.last_hidden_state[:, -width:]
-    logp = token_logprobs(base.lm_head(hidden), rollout.ids[rows, -width:])
+    kwargs = dict(input_ids=inputs, attention_mask=attention, position_ids=positions, use_cache=False,
+                  return_dict=True)
+    if (base.config.model_type in {"qwen2", "llama"}
+            and not getattr(base.config, "final_logit_softcapping", None)):
+        out = base.model(**kwargs, output_hidden_states=False)
+        hidden = out.last_hidden_state[:, -width:]
+        logits = base.lm_head(hidden)
+    else:
+        # Preserve model-specific logit transforms and decoder naming conventions.
+        out = model(**kwargs, output_hidden_states=critic is not None)
+        logits = out.logits[:, -width:]
+        if critic is not None:
+            hidden = out.hidden_states[-1][:, -width:]
+    logp = token_logprobs(logits, rollout.ids[rows, -width:])
     values = None
     if critic is not None:
         if detach_critic_backbone:

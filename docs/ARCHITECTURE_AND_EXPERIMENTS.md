@@ -4,6 +4,8 @@
 
 ---
 
+以下第 3 节记录历史配置。旧 128 题参与了开发，文中的历史数据不能作为最终泛化证据。新版奖励、价值头和验证记录见 [V2_EXPERIMENTS.md](V2_EXPERIMENTS.md)。
+
 ## 1. 算法与数学公式实现（`src/mini_rlvr/algos/losses.py`）
 
 ### 1.1 策略比率与 Dual-Clip PPO
@@ -41,8 +43,8 @@ $$\widehat{D}_{\text{KL}}^{(k_3)}(\pi_\theta \,\|\, \pi_{\text{ref}}) = \operato
 
 | 模块 | 常见深坑 | 本项目实现方案 |
 | :--- | :--- | :--- |
-| **Reference Logprob** | 再加载一份冻结基座模型，显存直接翻倍 | 单份 bf16 基座 + LoRA，用 `with model.disable_adapter():` 零额外显存前向算 `ref_logprobs` |
-| **Critic 隐状态提取** | 传 `output_hidden_states=True` 会缓存全部 24 层激活，直接废掉 `activation_checkpointing` | 直接调用 `base.model(..., output_hidden_states=False)` 取 `last_hidden_state[:, -width:]`，只对响应段算 `lm_head` 与 `critic` |
+| **Reference Logprob** | 再加载一份冻结基座模型，显存直接翻倍 | 单份 bf16 基座 + LoRA，用 `with model.disable_adapter():` 复用基座前向计算 `ref_logprobs` |
+| **Critic 隐状态提取** | 传 `output_hidden_states=True` 会缓存全部 24 层激活，增加激活驻留，削弱 `activation_checkpointing` | Qwen2 / Llama 优先调用 `base.model(..., output_hidden_states=False)` 取 `last_hidden_state[:, -width:]`，只对响应段算 `lm_head` 与 `critic` |
 | **Critic 数值尺度** | Qwen2.5 末层 hidden 范数较大，无归一化线性头在 AdamW 下单步过冲并撑爆共享 `grad_norm` | `nn.Sequential(nn.LayerNorm(hidden_size), zero_init Linear)` + `detach_critic_backbone=True` + Policy/Critic 独立 `clip_grad_norm_` |
 | **左填充与移位对齐** | 左填充 pad 导致 RoPE 位置偏移，或把 prompt token / 尾部 pad 算进 loss | `positions = (attention.cumsum(-1) - 1).clamp_min(0)`；`inputs = ids[:, :-1]` 预测 `ids[:, -width:]`；`response_mask` 保留首个 EOS 屏蔽后续 pad |
 | **On-Policy 采样一致性** | Qwen 默认 `generation_config` 开启 `top_p=0.8, top_k=20, temp=0.7, rep_pen=1.1`，造成隐性 off-policy | 显式覆盖为 `temperature=1.0, top_p=1.0, top_k=0, repetition_penalty=1.0` 且 `lora_dropout=0.0` |
@@ -55,31 +57,31 @@ $$\widehat{D}_{\text{KL}}^{(k_3)}(\pi_\theta \,\|\, \pi_{\text{ref}}) = \operato
 ### 3.1 迭代诊断轨迹
 
 1. **V1（无思维链 + 仅 `0.1 / 1.1` 两档奖励，10 步冒烟）**：Prompt 范例直接输出 `<answer>...</answer>`，`max_new_tokens=40`，平均回答仅 13 token，4/5 rollout 全同分空转，无准确率提升。
-2. **V2（引入 `<think>` 思维链 + 128 题固定评测集，60 步 GRPO）**：3 数题从 `4.7%` 翻倍至 `9.4%`，但对 118 道错题做 AST 归因后发现 **91/118（77%）错在“未严格使用给定数字”**，而两档奖励对“用对数字但算错”和“乱编数字”一视同仁，导致训练中后期 `zero_std_group_ratio` 高达 `70%`。
+2. **V2（引入 `<think>` 思维链 + 128 题固定评测集，60 步 GRPO）**：3 数题从 `4.7%` 翻倍至 `9.4%`，其中 122 道错题有 4 道格式无效。对其余 118 道做 AST 归因后发现 **91/118（77%）错在“未严格使用给定数字”**，而两档奖励对“用对数字但算错”和“乱编数字”一视同仁，导致训练中后期 `zero_std_group_ratio` 高达 `70%`。
 3. **V3（三档确定性奖励 + 3 数课程 + Critic 修复，150 步三算法对照）**：引入 `used_exact_numbers (+0.2)` 与 Critic `LayerNorm` + 独立梯度裁剪，完成了 GRPO / Standard PPO / Dual-Clip PPO 同预算对照。
 
 ### 3.2 三算法对照核心数据（详见 `docs/three_way_comparison.json`）
 
 * **环境与配置**：RTX 4060 Laptop GPU（8 GB）、`Qwen2.5-0.5B-Instruct`、全线性层 LoRA（`r=16, alpha=32`）、`number_count=3`、`steps=150`、`epochs_per_rollout=3`、`prompts_per_rollout=4`、`group_size=8`、`max_new_tokens=96`、`lr=2e-5`、`kl_beta=0.01`、`target_kl=0.03`、`seed=4060`。
-* **训练期与测试集表现**：
-  * **数字匹配率**：三组训练期均从 ~33% 爬升至 95%+；128 题测试集用对全部给定数字的题数从 Base 的 `26` 跃升至 GRPO 的 `86` 与 PPO/Dual-Clip 的 `102`。
+* **训练期与开发集表现**：
+  * **数字匹配率**：三组训练期均从 ~33% 爬升至 95%+；128 题开发集用对全部给定数字的题数从 Base 的 `26` 跃升至 GRPO 的 `86` 与 PPO/Dual-Clip 的 `102`。
   * **同分组占比反事实对比**：同一批回答上，去掉数字匹配奖励时同分组占比为 `56.7%`（GRPO）和 `49.0%`（PPO），加上后立降至 `34.6%` 与 `24.0%`。
   * **精确准确率（3 数 64 题 / 全部 128 题）**：
     * `batch_size=32`：Base `1/64 (1.6%)` / `2/128` → GRPO `6/64 (9.4%)` / `8/128` → PPO & Dual-Clip `8/64 (12.5%)` / `9/128`。
     * `batch_size=16` 复核：Base `3/64 (4.7%)` / `4/128` → GRPO `7/64 (10.9%)` / `9/128` → PPO & Dual-Clip `7/64 (10.9%)` / `8/128`。
 
-### 3.3 两个值得关注的底层现象
+### 3.3 重新核查
 
-1. **Standard PPO 与 Dual-Clip PPO 轨迹 100% 重合的机理**：
-   * 实测全过程 `max_old_kl = 0.00633`、`max_clipfrac = 0.0727`，策略比率始终处于稳定信赖域内，从未触发 $r_t(\theta) > 3.0$（`dual_clip_steps = 0`）。
-   * 这与理论严格一致：Dual-Clip 的额外下界专为异步分布式采样的策略滞后（off-policy lag）或极端大步长设计；在同步小步长场景下它自动退化为标准 PPO，无额外偏差。
-2. **贪心解码在 `batch_size=32` vs `16` 下的微小波动**：
-   * 在 `bfloat16` + SDPA + 左填充下，不同评测批大小改变了单批内最大左填充长度及 GPU 归约顺序，导致极少数 top-1/top-2 logit 几乎打平的 token 发生末位精度翻转，进而影响贪心分支。因此报告同时保留了 `bs=32` 与 `bs=16` 两组完整复测数据以保证透明可审计。
+1. **表达式集中。** GRPO 的 `N+N+N`、`N+N-N`、`N+N+N+N` 分别出现 57、44、24 次。PPO 也有 87 条只含加法的最终表达式。两者都失去了 Base 原先答对的两道题。8 道全加法命中、固定三数 `a+b-c` 的 8 道命中给出了低成本参照。模板坍缩与奖励塑形之间的因果关系需要对照训练。
+2. **推理文本与答案。** GRPO 对 `5,5,8 → 2` 写出 `18-8=2`，最终表达式却是正确的 `5+5-8`。PPO 对 `4,5,2 → 14` 最后的中间等式为 `4+20=24`，最终给出 `4+5*2`。验证器只给最终表达式打分。新版报告单独标记可核查的中间等式，不给思维文本额外奖励。
+3. **算法差异。** 历史两种 PPO 的 LoRA、Critic 分别逐字节相同。最大 old KL 为 0.00633，最大普通裁剪占比为 0.0727。额外裁剪计数仅记录负优势且目标被改变的位置。新日志分别记录所有有效 token 和负优势 token 上的最大比率。同步采样本身不保证额外裁剪永远失效。
+4. **批大小敏感性。** 两个批大小下 Base、GRPO、PPO 分别有 38、42、18 条回答文本变化。代码在分块前统一填充 prompt，未验证产生差异的具体数值原因。批大小 32 下 PPO 相对 Base 新增 9 题、丢失 2 题，双侧精确 McNemar p≈0.0654。GRPO 相对 Base 新增 8 题、丢失 2 题，p≈0.1094。这些是单种子探索性分析。
+5. **Critic。** 旧日志中的回答级回报方差和按有效 token 加权的 value loss 使用不同权重。缺少逐条长度时无法还原严格同口径基线。新版在每批更新前记录相同掩码上的 MSE、零预测和常数均值预测误差、R² 和解释方差。
 
----
+历史结果可以从本机保留的逐题记录离线复算。
 
-## 4. 后续可扩展方向
+```bash
+python scripts/audit_countdown.py runs/three-way/grpo/eval_compare.json runs/three-way/ppo/eval_compare.json runs/three-way/dual_clip/eval_compare.json
+```
 
-* **基座规模升级**：当前峰值显存仅 ~1.9 GB / 8 GB，可直接切换 `Qwen/Qwen2.5-1.5B-Instruct` 突破 0.5B 在多步算术验算上的容量瓶颈（当前测试集剩余错题中 93 题已用对数字但算错结果）。
-* **Off-Policy 压力消融**：通过增大 `epochs_per_rollout` 或引入滞后 1 批的旧策略样本，显式触发 `dual_clipfrac > 0`，对比 Standard PPO 与 Dual-Clip PPO 在高压 off-policy 下的稳定性差异。
-* **GSM8K 接入**：基于 `src/mini_rlvr/tasks/gsm8k.py` 预留接口补齐答案抽取与符号归一化 Verifier，即可无缝复用整套训练与评测链路。
+`runs/` 和模型缓存均未纳入 Git。仅克隆仓库时可查看历史汇总，逐题复算需要本地评测文件或重新运行实验。
